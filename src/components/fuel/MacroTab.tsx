@@ -126,10 +126,97 @@ const MacroTab = ({ tdee }: MacroTabProps) => {
         Macro Splitter
       </h3>
       <p className="text-sm text-muted-foreground mb-5">
-        DGA standard distribution: 50% Carb · 20% Pro · 30% Fat.
+        {glp1Active
+          ? "GLP-1 Override: protein floor enforced (≥1.2 g/kg or 35% kcal), fat ceiling 20%."
+          : "DGA standard distribution: 50% Carb · 20% Pro · 30% Fat."}
       </p>
 
+      {/* ===== GLP-1 Clinical Override Selector ===== */}
+      <fieldset
+        className={`mb-5 rounded-lg p-3 bg-card border-2 transition-colors ${
+          glp1Active ? "border-flag-green shadow-md" : "border-primary/40"
+        }`}
+      >
+        <legend className="px-2 text-sm font-bold text-foreground">
+          GLP-1 Clinical Override
+        </legend>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex-1 min-w-0">
+            <Label
+              htmlFor="glp1-toggle"
+              className="text-sm font-bold text-foreground cursor-pointer"
+            >
+              Enforce sarcopenia-safe macros
+            </Label>
+            <p className="text-[11px] text-muted-foreground">
+              Override DGA defaults for clients on GLP-1 receptor agonists.
+            </p>
+          </div>
+          <Switch
+            id="glp1-toggle"
+            checked={glp1Active}
+            onCheckedChange={setGlp1Active}
+            aria-label="GLP-1 clinical override mode"
+          />
+        </div>
+        {glp1Active && (
+          <div className="mt-3">
+            <Label
+              htmlFor="glp1-weight"
+              className="text-xs font-bold text-foreground"
+            >
+              Client weight (kg)
+            </Label>
+            <Input
+              id="glp1-weight"
+              type="number"
+              inputMode="decimal"
+              min={40}
+              max={200}
+              step={0.1}
+              value={weightKgInput}
+              onChange={(e) => setWeightKgInput(e.target.value)}
+              className="mt-1 h-10"
+              aria-describedby="glp1-weight-help"
+            />
+            <p
+              id="glp1-weight-help"
+              className="mt-1 text-[11px] text-muted-foreground"
+            >
+              Bounds: 40.0 – 200.0 kg. Drives the 1.2 g/kg protein floor.
+            </p>
+          </div>
+        )}
+        {lowKcalWarning && (
+          <p
+            role="alert"
+            className="mt-3 text-sm font-semibold text-foreground border-l-4 border-destructive bg-destructive/10 pl-3 py-2 rounded-sm"
+          >
+            Alert: Compressed caloric state requires strict nutrient density
+            auditing.
+          </p>
+        )}
+      </fieldset>
+
       {!macros ? (
+        <div className="border-2 border-dashed border-primary/50 rounded-lg p-4 bg-card/60">
+          <p className="text-sm font-semibold text-foreground">
+            TDEE required.
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Complete the RMR and Activity Auditor tabs to generate a macro split.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="mb-4 border-2 border-primary/40 rounded-md p-3 bg-card">
+            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+              TDEE Source {glp1Active && "· GLP-1 Override"}
+            </p>
+            <p className="text-2xl font-bold text-foreground tabular-nums">
+              {tdee} <span className="text-sm font-semibold">kcal/day</span>
+            </p>
+          </div>
         <div className="border-2 border-dashed border-primary/50 rounded-lg p-4 bg-card/60">
           <p className="text-sm font-semibold text-foreground">
             TDEE required.
