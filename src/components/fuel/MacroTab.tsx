@@ -217,24 +217,6 @@ const MacroTab = ({ tdee }: MacroTabProps) => {
               {tdee} <span className="text-sm font-semibold">kcal/day</span>
             </p>
           </div>
-        <div className="border-2 border-dashed border-primary/50 rounded-lg p-4 bg-card/60">
-          <p className="text-sm font-semibold text-foreground">
-            TDEE required.
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Complete the RMR and Activity Auditor tabs to generate a macro split.
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="mb-4 border-2 border-primary/40 rounded-md p-3 bg-card">
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              TDEE Source
-            </p>
-            <p className="text-2xl font-bold text-foreground tabular-nums">
-              {tdee} <span className="text-sm font-semibold">kcal/day</span>
-            </p>
-          </div>
 
           <div
             role="status"
