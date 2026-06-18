@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import ClinicalNotes from "@/components/biometrics/ClinicalNotes";
 import CopyAuditButton from "@/components/CopyAuditButton";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { splitMacros } from "./fuelTypes";
+import { Input } from "@/components/ui/input";
+import { splitMacros, splitMacrosGLP1 } from "./fuelTypes";
 import SipTimer from "./SipTimer";
 
 interface MacroTabProps {
@@ -72,31 +73,52 @@ const MacroTab = ({ tdee }: MacroTabProps) => {
   const [plate, setPlate] = useState<PlateKey>("moderate");
   const [travel, setTravel] = useState(false);
 
-  const macros = tdee && tdee > 0 ? splitMacros(tdee) : null;
+  // ===== GLP-1 Clinical Override state =====
+  const [glp1Active, setGlp1Active] = useState(false);
+  const [weightKgInput, setWeightKgInput] = useState("80");
+  const weightKg = useMemo(() => {
+    const n = parseFloat(weightKgInput);
+    if (!Number.isFinite(n)) return 80;
+    return Math.min(200, Math.max(40, n));
+  }, [weightKgInput]);
+
+  const macros = useMemo(() => {
+    if (!tdee || tdee <= 0) return null;
+    return glp1Active ? splitMacrosGLP1(tdee, weightKg) : splitMacros(tdee);
+  }, [tdee, glp1Active, weightKg]);
+
   const active = PLATES.find((p) => p.key === plate)!;
+
+  const totalKcal = macros
+    ? macros.carbsKcal + macros.proteinKcal + macros.fatKcal
+    : 0;
+  const pct = (k: number) =>
+    totalKcal > 0 ? `${Math.round((k / totalKcal) * 100)}%` : "—";
 
   const rows = macros
     ? [
         {
           label: "Carbohydrates",
-          pct: "50%",
+          pct: glp1Active ? pct(macros.carbsKcal) : "50%",
           kcal: Math.round(macros.carbsKcal),
           grams: Math.round(macros.carbsG),
         },
         {
           label: "Protein",
-          pct: "20%",
+          pct: glp1Active ? pct(macros.proteinKcal) : "20%",
           kcal: Math.round(macros.proteinKcal),
           grams: Math.round(macros.proteinG),
         },
         {
           label: "Fat",
-          pct: "30%",
+          pct: glp1Active ? pct(macros.fatKcal) : "30%",
           kcal: Math.round(macros.fatKcal),
           grams: Math.round(macros.fatG),
         },
       ]
     : [];
+
+  const lowKcalWarning = glp1Active && tdee !== null && tdee < 1200;
 
   return (
     <section aria-labelledby="macro-heading">
@@ -104,8 +126,77 @@ const MacroTab = ({ tdee }: MacroTabProps) => {
         Macro Splitter
       </h3>
       <p className="text-sm text-muted-foreground mb-5">
-        DGA standard distribution: 50% Carb · 20% Pro · 30% Fat.
+        {glp1Active
+          ? "GLP-1 Override: protein floor enforced (≥1.2 g/kg or 35% kcal), fat ceiling 20%."
+          : "DGA standard distribution: 50% Carb · 20% Pro · 30% Fat."}
       </p>
+
+      {/* ===== GLP-1 Clinical Override Selector ===== */}
+      <fieldset
+        className={`mb-5 rounded-lg p-3 bg-card border-2 transition-colors ${
+          glp1Active ? "border-flag-green shadow-md" : "border-primary/40"
+        }`}
+      >
+        <legend className="px-2 text-sm font-bold text-foreground">
+          GLP-1 Clinical Override
+        </legend>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex-1 min-w-0">
+            <Label
+              htmlFor="glp1-toggle"
+              className="text-sm font-bold text-foreground cursor-pointer"
+            >
+              Enforce sarcopenia-safe macros
+            </Label>
+            <p className="text-[11px] text-muted-foreground">
+              Override DGA defaults for clients on GLP-1 receptor agonists.
+            </p>
+          </div>
+          <Switch
+            id="glp1-toggle"
+            checked={glp1Active}
+            onCheckedChange={setGlp1Active}
+            aria-label="GLP-1 clinical override mode"
+          />
+        </div>
+        {glp1Active && (
+          <div className="mt-3">
+            <Label
+              htmlFor="glp1-weight"
+              className="text-xs font-bold text-foreground"
+            >
+              Client weight (kg)
+            </Label>
+            <Input
+              id="glp1-weight"
+              type="number"
+              inputMode="decimal"
+              min={40}
+              max={200}
+              step={0.1}
+              value={weightKgInput}
+              onChange={(e) => setWeightKgInput(e.target.value)}
+              className="mt-1 h-10"
+              aria-describedby="glp1-weight-help"
+            />
+            <p
+              id="glp1-weight-help"
+              className="mt-1 text-[11px] text-muted-foreground"
+            >
+              Bounds: 40.0 – 200.0 kg. Drives the 1.2 g/kg protein floor.
+            </p>
+          </div>
+        )}
+        {lowKcalWarning && (
+          <p
+            role="alert"
+            className="mt-3 text-sm font-semibold text-foreground border-l-4 border-destructive bg-destructive/10 pl-3 py-2 rounded-sm"
+          >
+            Alert: Compressed caloric state requires strict nutrient density
+            auditing.
+          </p>
+        )}
+      </fieldset>
 
       {!macros ? (
         <div className="border-2 border-dashed border-primary/50 rounded-lg p-4 bg-card/60">
@@ -120,7 +211,7 @@ const MacroTab = ({ tdee }: MacroTabProps) => {
         <>
           <div className="mb-4 border-2 border-primary/40 rounded-md p-3 bg-card">
             <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              TDEE Source
+              TDEE Source {glp1Active && "· GLP-1 Override"}
             </p>
             <p className="text-2xl font-bold text-foreground tabular-nums">
               {tdee} <span className="text-sm font-semibold">kcal/day</span>
@@ -153,28 +244,48 @@ const MacroTab = ({ tdee }: MacroTabProps) => {
                 </tr>
               </thead>
               <tbody className="bg-secondary">
-                {rows.map((r, i) => (
-                  <tr
-                    key={r.label}
-                    className={i < rows.length - 1 ? "border-b border-primary/30" : ""}
-                  >
-                    <th
-                      scope="row"
-                      className="text-left px-3 py-3 font-bold text-foreground"
+                {rows.map((r, i) => {
+                  const isProtein = r.label === "Protein";
+                  const highlight = glp1Active && isProtein;
+                  return (
+                    <tr
+                      key={r.label}
+                      className={`${
+                        i < rows.length - 1 ? "border-b border-primary/30" : ""
+                      } ${
+                        highlight
+                          ? "bg-flag-green/15 ring-2 ring-inset ring-flag-green"
+                          : ""
+                      }`}
+                      aria-label={
+                        highlight
+                          ? "Protein floor enforced by GLP-1 clinical override"
+                          : undefined
+                      }
                     >
-                      {r.label}
-                    </th>
-                    <td className="text-right px-3 py-3 tabular-nums text-foreground">
-                      {r.pct}
-                    </td>
-                    <td className="text-right px-3 py-3 tabular-nums text-foreground">
-                      {r.kcal}
-                    </td>
-                    <td className="text-right px-3 py-3 tabular-nums font-semibold text-foreground">
-                      {r.grams} g
-                    </td>
-                  </tr>
-                ))}
+                      <th
+                        scope="row"
+                        className="text-left px-3 py-3 font-bold text-foreground"
+                      >
+                        {r.label}
+                        {highlight && (
+                          <span className="ml-2 text-[10px] font-bold uppercase tracking-wider text-flag-green">
+                            Floor
+                          </span>
+                        )}
+                      </th>
+                      <td className="text-right px-3 py-3 tabular-nums text-foreground">
+                        {r.pct}
+                      </td>
+                      <td className="text-right px-3 py-3 tabular-nums text-foreground">
+                        {r.kcal}
+                      </td>
+                      <td className="text-right px-3 py-3 tabular-nums font-semibold text-foreground">
+                        {r.grams} g
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -292,6 +403,14 @@ const MacroTab = ({ tdee }: MacroTabProps) => {
                 "### Fuel Plan Summary",
                 "",
                 `- **Daily calories**: ${tdee} kcal/day`,
+                `- **Mode**: ${glp1Active ? "GLP-1 Clinical Override" : "DGA Standard"}`,
+                glp1Active ? `- **Client weight**: ${weightKg} kg` : "",
+                glp1Active
+                  ? "- **Override rules**: Protein floor = max(1.2 g/kg, 35% kcal); Fat ceiling = 20% kcal; Carbs = residual."
+                  : "",
+                lowKcalWarning
+                  ? "- **Alert**: Compressed caloric state requires strict nutrient density auditing."
+                  : "",
                 `- **Plate**: ${active.label} (${active.intensity})`,
                 `- **Travel Mode**: ${travel ? "On" : "Off"}`,
                 travel ? `- **Travel snacks**: ${active.travelBlurb}` : "",

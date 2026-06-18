@@ -84,3 +84,24 @@ export const splitMacros = (tdee: number): MacroSplit => {
     fatG: fatKcal / 9,
   };
 };
+
+/**
+ * GLP-1 Clinical Override Mode.
+ * Protein floor = max(1.2 g/kg body mass, 35% kcal) — prevents sarcopenia.
+ * Fat ceiling = 20% kcal — minimizes gastroparesis GI distress.
+ * Carbohydrates absorb residual calories (clamped to ≥ 0).
+ */
+export const splitMacrosGLP1 = (
+  tdee: number,
+  weightKg: number,
+): MacroSplit => {
+  const massBasedFloor = weightKg * 1.2;
+  const percentBasedFloor = (tdee * 0.35) / 4;
+  const proteinG = Math.max(massBasedFloor, percentBasedFloor);
+  const fatG = (tdee * 0.2) / 9;
+  const proteinKcal = proteinG * 4;
+  const fatKcal = fatG * 9;
+  const carbsKcal = Math.max(tdee - proteinKcal - fatKcal, 0);
+  const carbsG = carbsKcal / 4;
+  return { carbsKcal, proteinKcal, fatKcal, carbsG, proteinG, fatG };
+};
