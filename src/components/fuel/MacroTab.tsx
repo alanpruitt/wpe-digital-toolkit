@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import ClinicalNotes from "@/components/biometrics/ClinicalNotes";
 import CopyAuditButton from "@/components/CopyAuditButton";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { splitMacros } from "./fuelTypes";
+import { Input } from "@/components/ui/input";
+import { splitMacros, splitMacrosGLP1 } from "./fuelTypes";
 import SipTimer from "./SipTimer";
 
 interface MacroTabProps {
