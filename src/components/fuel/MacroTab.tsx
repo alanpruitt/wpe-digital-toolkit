@@ -244,28 +244,48 @@ const MacroTab = ({ tdee }: MacroTabProps) => {
                 </tr>
               </thead>
               <tbody className="bg-secondary">
-                {rows.map((r, i) => (
-                  <tr
-                    key={r.label}
-                    className={i < rows.length - 1 ? "border-b border-primary/30" : ""}
-                  >
-                    <th
-                      scope="row"
-                      className="text-left px-3 py-3 font-bold text-foreground"
+                {rows.map((r, i) => {
+                  const isProtein = r.label === "Protein";
+                  const highlight = glp1Active && isProtein;
+                  return (
+                    <tr
+                      key={r.label}
+                      className={`${
+                        i < rows.length - 1 ? "border-b border-primary/30" : ""
+                      } ${
+                        highlight
+                          ? "bg-flag-green/15 ring-2 ring-inset ring-flag-green"
+                          : ""
+                      }`}
+                      aria-label={
+                        highlight
+                          ? "Protein floor enforced by GLP-1 clinical override"
+                          : undefined
+                      }
                     >
-                      {r.label}
-                    </th>
-                    <td className="text-right px-3 py-3 tabular-nums text-foreground">
-                      {r.pct}
-                    </td>
-                    <td className="text-right px-3 py-3 tabular-nums text-foreground">
-                      {r.kcal}
-                    </td>
-                    <td className="text-right px-3 py-3 tabular-nums font-semibold text-foreground">
-                      {r.grams} g
-                    </td>
-                  </tr>
-                ))}
+                      <th
+                        scope="row"
+                        className="text-left px-3 py-3 font-bold text-foreground"
+                      >
+                        {r.label}
+                        {highlight && (
+                          <span className="ml-2 text-[10px] font-bold uppercase tracking-wider text-flag-green">
+                            Floor
+                          </span>
+                        )}
+                      </th>
+                      <td className="text-right px-3 py-3 tabular-nums text-foreground">
+                        {r.pct}
+                      </td>
+                      <td className="text-right px-3 py-3 tabular-nums text-foreground">
+                        {r.kcal}
+                      </td>
+                      <td className="text-right px-3 py-3 tabular-nums font-semibold text-foreground">
+                        {r.grams} g
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
