@@ -73,31 +73,52 @@ const MacroTab = ({ tdee }: MacroTabProps) => {
   const [plate, setPlate] = useState<PlateKey>("moderate");
   const [travel, setTravel] = useState(false);
 
-  const macros = tdee && tdee > 0 ? splitMacros(tdee) : null;
+  // ===== GLP-1 Clinical Override state =====
+  const [glp1Active, setGlp1Active] = useState(false);
+  const [weightKgInput, setWeightKgInput] = useState("80");
+  const weightKg = useMemo(() => {
+    const n = parseFloat(weightKgInput);
+    if (!Number.isFinite(n)) return 80;
+    return Math.min(200, Math.max(40, n));
+  }, [weightKgInput]);
+
+  const macros = useMemo(() => {
+    if (!tdee || tdee <= 0) return null;
+    return glp1Active ? splitMacrosGLP1(tdee, weightKg) : splitMacros(tdee);
+  }, [tdee, glp1Active, weightKg]);
+
   const active = PLATES.find((p) => p.key === plate)!;
+
+  const totalKcal = macros
+    ? macros.carbsKcal + macros.proteinKcal + macros.fatKcal
+    : 0;
+  const pct = (k: number) =>
+    totalKcal > 0 ? `${Math.round((k / totalKcal) * 100)}%` : "—";
 
   const rows = macros
     ? [
         {
           label: "Carbohydrates",
-          pct: "50%",
+          pct: glp1Active ? pct(macros.carbsKcal) : "50%",
           kcal: Math.round(macros.carbsKcal),
           grams: Math.round(macros.carbsG),
         },
         {
           label: "Protein",
-          pct: "20%",
+          pct: glp1Active ? pct(macros.proteinKcal) : "20%",
           kcal: Math.round(macros.proteinKcal),
           grams: Math.round(macros.proteinG),
         },
         {
           label: "Fat",
-          pct: "30%",
+          pct: glp1Active ? pct(macros.fatKcal) : "30%",
           kcal: Math.round(macros.fatKcal),
           grams: Math.round(macros.fatG),
         },
       ]
     : [];
+
+  const lowKcalWarning = glp1Active && tdee !== null && tdee < 1200;
 
   return (
     <section aria-labelledby="macro-heading">
