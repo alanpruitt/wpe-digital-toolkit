@@ -403,6 +403,14 @@ const MacroTab = ({ tdee }: MacroTabProps) => {
                 "### Fuel Plan Summary",
                 "",
                 `- **Daily calories**: ${tdee} kcal/day`,
+                `- **Mode**: ${glp1Active ? "GLP-1 Clinical Override" : "DGA Standard"}`,
+                glp1Active ? `- **Client weight**: ${weightKg} kg` : "",
+                glp1Active
+                  ? "- **Override rules**: Protein floor = max(1.2 g/kg, 35% kcal); Fat ceiling = 20% kcal; Carbs = residual."
+                  : "",
+                lowKcalWarning
+                  ? "- **Alert**: Compressed caloric state requires strict nutrient density auditing."
+                  : "",
                 `- **Plate**: ${active.label} (${active.intensity})`,
                 `- **Travel Mode**: ${travel ? "On" : "Off"}`,
                 travel ? `- **Travel snacks**: ${active.travelBlurb}` : "",
