@@ -6,7 +6,7 @@ import { componentTagger } from "lovable-tagger";
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   // RELATIVE PATH FIX: This forces the app to load assets relative to index.html
-  base: "./", 
+  base: "/", 
   server: {
     host: "::",
     port: 8080,
