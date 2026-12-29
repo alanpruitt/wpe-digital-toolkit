@@ -109,7 +109,7 @@ const WeatherMonitor = () => {
             size="icon"
             onClick={refresh}
             aria-label="Refresh KNYL observation"
-            className="h-8 w-8 text-foreground"
+            className="h-11 w-11 min-h-[44px] min-w-[44px] text-foreground"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           </Button>

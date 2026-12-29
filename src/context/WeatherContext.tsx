@@ -11,19 +11,14 @@ import {
 /** NWS Station ID for Yuma MCAS / Yuma International (KNYL). */
 const STATION_ID = "KNYL";
 const NWS_ENDPOINT = `https://api.weather.gov/stations/${STATION_ID}/observations/latest`;
-/** EPA Envirofacts UV Hourly forecast (ZIP 85365 = Yuma, AZ). */
+/** Yuma, AZ (ZIP 85365 / KNYL) coordinates for keyless Open-Meteo Air Quality & UV telemetry. */
 const EPA_ZIP = "85365";
-const EPA_HOURLY_ENDPOINT = `https://data.epa.gov/efservice/getEnvirofactsUVHOURLY/ZIP/${EPA_ZIP}/JSON`;
-const EPA_DAILY_ENDPOINT = `https://data.epa.gov/efservice/getEnvirofactsUVDAILY/ZIP/${EPA_ZIP}/JSON`;
-/** Per NWS API ToS — identify the client. */
-const USER_AGENT = "(WPE-Digital-Tool-Kit, alan.pruitt@azwestern.edu)";
+const OPEN_METEO_AQ_ENDPOINT =
+  "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=32.6927&longitude=-114.6277&current=us_aqi,uv_index,pm2_5,pm10";
 /** Outdoor-testing thermal redline (legacy raw-temp gate; flag system supersedes for clinical). */
 export const THERMAL_REDLINE_F = 115;
 /** v1.2: 60-minute fetch cycle per DTK Logic Master Protocol. */
 const REFRESH_MS = 60 * 60 * 1000;
-/** AirNow API — current observations by ZIP. Personal key (client-side, low-volume). */
-const AIRNOW_API_KEY = "C46D315C-21EB-48DC-9A8D-85727BE7A82F";
-const AIRNOW_ENDPOINT = `https://www.airnowapi.org/aq/observation/zipCode/current/?format=application/json&zipCode=${EPA_ZIP}&distance=25&API_KEY=${AIRNOW_API_KEY}`;
 /** v1.5: AQI override threshold — forces Black/Octagon "Indoor Pivot Required". */
 export const AQI_INDOOR_PIVOT = 100;
 
@@ -236,61 +231,17 @@ export const burnTimeFromUV = (uv: number | null): BurnTimeAdvisory | null => {
   };
 };
 
-/** Parse "Apr/27/2026 12 PM" → Date. */
-const parseEpaDate = (s: string): Date | null => {
-  const m = s.match(/^(\w{3})\/(\d{1,2})\/(\d{4})\s+(\d{1,2})\s*(AM|PM)$/i);
-  if (!m) return null;
-  const [, mon, day, year, hr, ap] = m;
-  const months: Record<string, number> = {
-    jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
-    jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+interface OpenMeteoAQResponse {
+  current?: {
+    time?: string;
+    us_aqi?: number;
+    uv_index?: number;
+    pm2_5?: number;
+    pm10?: number;
   };
-  const mi = months[mon.toLowerCase()];
-  if (mi === undefined) return null;
-  let h = parseInt(hr, 10) % 12;
-  if (ap.toUpperCase() === "PM") h += 12;
-  return new Date(parseInt(year, 10), mi, parseInt(day, 10), h, 0, 0);
-};
-
-interface EpaHourlyRow {
-  ORDER?: number;
-  ZIP?: string;
-  DATE_TIME?: string;
-  UV_VALUE?: number;
-}
-interface EpaDailyRow {
-  UV_INDEX?: string | number;
-  DATE?: string;
 }
 
-const pickCurrentUV = (
-  rows: EpaHourlyRow[],
-): { uv: number; observedAt: string } | null => {
-  if (!Array.isArray(rows) || rows.length === 0) return null;
-  const now = Date.now();
-  let best: { uv: number; observedAt: string; delta: number } | null = null;
-  for (const r of rows) {
-    if (typeof r.UV_VALUE !== "number" || !r.DATE_TIME) continue;
-    const d = parseEpaDate(r.DATE_TIME);
-    if (!d) continue;
-    const delta = Math.abs(d.getTime() - now);
-    if (!best || delta < best.delta) {
-      best = { uv: r.UV_VALUE, observedAt: r.DATE_TIME, delta };
-    }
-  }
-  return best ? { uv: best.uv, observedAt: best.observedAt } : null;
-};
-
-interface AirNowRow {
-  DateObserved?: string;
-  HourObserved?: number;
-  LocalTimeZone?: string;
-  ParameterName?: string;
-  AQI?: number;
-  Category?: { Number?: number; Name?: string };
-}
-
-/** Fallback AQI category mapping (EPA breakpoints) when AirNow omits Category.Name. */
+/** Standard EPA AQI category mapping from numeric US AQI value. */
 const aqiCategoryFromValue = (v: number): string => {
   if (v <= 50) return "Good";
   if (v <= 100) return "Moderate";
@@ -319,7 +270,6 @@ export const WeatherProvider = ({ children }: { children: ReactNode }) => {
       const res = await fetch(NWS_ENDPOINT, {
         headers: {
           Accept: "application/geo+json",
-          "User-Agent": USER_AGENT,
         },
       });
       if (!res.ok) throw new Error(`NWS ${res.status}`);
@@ -344,83 +294,41 @@ export const WeatherProvider = ({ children }: { children: ReactNode }) => {
       setError(e instanceof Error ? e.message : "Weather fetch failed");
     }
 
+    // Keyless Open-Meteo Air Quality & UV Index fetch (replaces deprecated EPA Envirofacts 404 & AirNow 410).
     let uvIndex: number | null = null;
     let uvSource: "hourly" | "daily" | null = null;
     let uvObservedAt: string | null = null;
-    try {
-      const res = await fetch(EPA_HOURLY_ENDPOINT, {
-        headers: { Accept: "application/json", "User-Agent": USER_AGENT },
-      });
-      if (res.ok) {
-        const rows: EpaHourlyRow[] = await res.json();
-        const pick = pickCurrentUV(rows);
-        if (pick) {
-          uvIndex = pick.uv;
-          uvObservedAt = pick.observedAt;
-          uvSource = "hourly";
-        }
-      }
-    } catch {
-      // try daily
-    }
-    if (uvIndex === null) {
-      try {
-        const res = await fetch(EPA_DAILY_ENDPOINT, {
-          headers: { Accept: "application/json", "User-Agent": USER_AGENT },
-        });
-        if (res.ok) {
-          const rows: EpaDailyRow[] = await res.json();
-          const r = Array.isArray(rows) ? rows[0] : null;
-          const v = r && r.UV_INDEX !== undefined ? Number(r.UV_INDEX) : NaN;
-          if (!Number.isNaN(v)) {
-            uvIndex = v;
-            uvObservedAt = r?.DATE ?? null;
-            uvSource = "daily";
-          }
-        }
-      } catch {
-        // swallow
-      }
-    }
-
-    // AirNow AQI fetch (PM-10 preferred for Yuma's desert dust environment).
     let aqi: AQISnapshot | null = null;
     let aqiAll: AQISnapshot[] = [];
     try {
-      const res = await fetch(AIRNOW_ENDPOINT, {
-        headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+      const res = await fetch(OPEN_METEO_AQ_ENDPOINT, {
+        headers: { Accept: "application/json" },
       });
       if (res.ok) {
-        const rows: AirNowRow[] = await res.json();
-        if (Array.isArray(rows) && rows.length > 0) {
-          aqiAll = rows
-            .filter(
-              (r) =>
-                typeof r?.AQI === "number" &&
-                typeof r?.ParameterName === "string",
-            )
-            .map((r) => ({
-              value: r.AQI as number,
-              category:
-                (r.Category && typeof r.Category.Name === "string"
-                  ? r.Category.Name
-                  : aqiCategoryFromValue(r.AQI as number)),
-              parameter: r.ParameterName as string,
-              observedAt:
-                r.DateObserved && r.HourObserved !== undefined
-                  ? `${r.DateObserved.trim()} ${String(r.HourObserved).padStart(2, "0")}:00 ${r.LocalTimeZone ?? ""}`.trim()
-                  : null,
-            }));
-          // Prefer PM10 for Yuma; fall back to highest reported value.
-          const pm10 = aqiAll.find((a) => /pm.?10/i.test(a.parameter));
-          aqi = pm10 ?? aqiAll.reduce<AQISnapshot | null>(
-            (max, cur) => (max === null || cur.value > max.value ? cur : max),
-            null,
-          );
+        const json: OpenMeteoAQResponse = await res.json();
+        const cur = json?.current;
+        const obsTime = typeof cur?.time === "string" ? `${cur.time} UTC` : null;
+
+        if (typeof cur?.uv_index === "number" && !Number.isNaN(cur.uv_index)) {
+          uvIndex = Math.round(cur.uv_index * 10) / 10;
+          uvSource = "hourly";
+          uvObservedAt = obsTime;
+        }
+
+        if (typeof cur?.us_aqi === "number" && !Number.isNaN(cur.us_aqi)) {
+          const val = Math.round(cur.us_aqi);
+          const primary: AQISnapshot = {
+            value: val,
+            category: aqiCategoryFromValue(val),
+            parameter: "US AQI",
+            observedAt: obsTime,
+          };
+          aqi = primary;
+          aqiAll = [primary];
         }
       }
     } catch {
-      // AQI optional — flag still derives from WBGT/UV.
+      // Optional air quality / UV telemetry — safety flag still derives from WBGT.
     }
 
     const wbgtF = estimateWBGT(nws.tempF ?? null, nws.humidity ?? null);
@@ -471,10 +379,10 @@ export const WeatherProvider = ({ children }: { children: ReactNode }) => {
       }`,
       `- Humidity: ${data.humidity ?? "n/a"}%`,
       `- WBGT (est.): ${data.wbgtF ?? "n/a"}°F`,
-      `**EPA UV Index** (ZIP ${EPA_ZIP} · ${data.uvSource ?? "n/a"} · ${data.uvObservedAt ?? "n/a"})`,
+      `**UV Index** (Open-Meteo · ZIP ${EPA_ZIP} · ${data.uvObservedAt ?? "n/a"})`,
       `- UV: ${data.uvIndex ?? "n/a"}${burnTime ? ` (${burnTime.category})` : ""}`,
       burnTime ? `- Burn Time: ${burnTime.minutes} — ${burnTime.message}` : "",
-      `**AirNow AQI** (ZIP ${EPA_ZIP} · ${data.aqi?.observedAt ?? "n/a"})`,
+      `**US AQI** (Open-Meteo · ZIP ${EPA_ZIP} · ${data.aqi?.observedAt ?? "n/a"})`,
       data.aqi
         ? `- AQI: ${data.aqi.value} - ${data.aqi.category} (${data.aqi.parameter})`
         : "- AQI: n/a",

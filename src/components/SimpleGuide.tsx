@@ -19,7 +19,7 @@ const SimpleGuide = () => {
         onClick={() => setOpen(true)}
         aria-label="Open help guide"
         aria-haspopup="dialog"
-        className="h-8 w-8 text-foreground border-2 border-primary rounded-full"
+        className="h-11 w-11 min-h-[44px] min-w-[44px] text-foreground border-2 border-primary rounded-full"
       >
         <HelpCircle className="h-5 w-5" aria-hidden="true" />
       </Button>
@@ -45,7 +45,7 @@ const SimpleGuide = () => {
                 size="icon"
                 onClick={() => setOpen(false)}
                 aria-label="Close help guide"
-                className="h-8 w-8 text-primary-foreground hover:bg-primary-foreground/15"
+                className="h-11 w-11 min-h-[44px] min-w-[44px] text-primary-foreground hover:bg-primary-foreground/15"
               >
                 <X className="h-5 w-5" />
               </Button>

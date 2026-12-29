@@ -21,7 +21,7 @@ const ObsidianToggle = () => {
           : "Enable Obsidian high-contrast theme (9 to 1 protocol)"
       }
       title="A11Y · Obsidian 9:1"
-      className="h-8 w-8 text-foreground"
+      className="h-11 w-11 min-h-[44px] min-w-[44px] text-foreground"
     >
       <Contrast className="h-4 w-4" aria-hidden="true" />
     </Button>

@@ -100,21 +100,21 @@ const Home = () => {
           <p className="text-[11px] tracking-[0.2em] uppercase text-muted-foreground">
             ZTC Clinical Resource · WPE Dept.
           </p>
-          <h2 className="text-2xl font-bold text-foreground mt-1">
+          <h1 className="text-2xl font-bold text-foreground mt-1">
             WPE Digital Tool Kit
-          </h2>
+          </h1>
           <p className="text-xs text-muted-foreground mt-2">
             SSOT: ACSM 12th Ed. · PAGA 2018 (2nd Ed.)
           </p>
         </header>
 
         <section id="main-content" aria-labelledby="command-center-heading">
-          <h3
+          <h2
             id="command-center-heading"
             className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground mb-3"
           >
             Command Center
-          </h3>
+          </h2>
 
           <ul className="grid grid-cols-2 gap-3" role="list">
             {modules.map(({ to, title, subtitle, ariaLabel, Icon, enabled }) => (
@@ -166,7 +166,7 @@ const Home = () => {
             Clinical screening tools. Interpret results per ACSM 12th Ed. &amp;
             PAGA 2018 (2nd Ed.).
             <br />
-            CC BY-NC 4.0 · Accessibility: WCAG 2.1 AA
+            CC BY-NC 4.0 · Accessibility: WCAG 2.2 AA
           </p>
         </footer>
       </div>
